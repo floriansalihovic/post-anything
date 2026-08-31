@@ -1,9 +1,12 @@
+from datetime import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from lib import (
     KEY_METADATA_CREATED,
     KEY_METADATA_UPDATED,
     create_or_update,
+    flat_dict,
     is_equal,
     new_mongo_client,
     remove_document,
@@ -125,3 +128,13 @@ def test_http_api(
     test_client = TestClient(api)
     response = test_client.get(resource_path)
     assert HTTP_404_NOT_FOUND == response.status_code
+
+
+def test_flat_dict():
+    utc_now: datetime = datetime.utcnow()
+    source: dict = {"metadata": {"created": utc_now}, "properties": {"state": "gas"}}
+    flattened: dict = flat_dict(source)
+    assert "metadata.created" in flattened
+    assert utc_now == flattened.get("metadata.created")
+    assert "properties.state" in flattened
+    assert "gas" == flattened.get("properties.state")

@@ -114,7 +114,7 @@ def create_or_update(
     result: UpdateResult = collection_.update_one(
         document_filter,
         {
-            "$set": remove_keys(updated_document, [KEY_METADATA_CREATED]),
+            "$set": flat_dict(remove_keys(updated_document, [KEY_METADATA_CREATED])),
             "$setOnInsert": {
                 KEY_METADATA_CREATED: updated_document.get(KEY_METADATA_UPDATED)
             },
@@ -131,3 +131,36 @@ def remove_document(client: MongoClient, document_filter: dict) -> Tuple[dict, b
     document: dict = find_in_collection_by(client, document_filter)
     result: DeleteResult = get_collection(client).delete_one(document_filter)
     return remove_keys(document, UNEXPOSED_KEYS), result.deleted_count > 0
+
+
+def flat_dict(source: Optional[dict]) -> Optional[dict]:
+    """
+    Flattens a nested dict, which means a dict with dicts as values, to one
+    dict which contains keys, which are nested keys concatenated with each other.
+
+    For examples, the following dictionary
+
+    ```
+    from datetime import datetime
+
+    utc_now: datetime = datetime.utcnow()
+    source: dict = {"metadata": {"created": utc_now}, "properties": {"state": "gas"}}
+    ```
+    will be converted into
+    ```
+    {"metadata.created": utc_now, "properties.state": "gas"}
+    ```
+
+    :param source: Optional[dict]: The dictionary to be transformed.
+    :return: A "flat format" version of the given dictionary.
+    """
+    def flat_dict_(source_: dict, acc: dict, key_chain: str = None) -> dict:
+        for key, value in source_.items():
+            new_key: str = key if key_chain is None else f"{key_chain}.{key}"
+            if isinstance(value, dict):
+                flat_dict_(value, acc, new_key)
+            else:
+                acc[new_key] = value
+        return acc
+
+    return flat_dict_(source, dict(), None) if source else None
